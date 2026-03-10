@@ -1,0 +1,227 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Master CloudFormation stack for Jira Clone - orchestrates all nested stacks'
+
+Parameters:
+  ProjectName:
+    Type: String
+    Description: Name of the project (used as prefix for all resources)
+    Default: jira-clone
+
+  TemplatesBucketName:
+    Type: String
+    Description: S3 bucket containing nested CloudFormation templates
+    Default: ''
+
+  LambdaCodeBucket:
+    Type: String
+    Description: S3 bucket containing Lambda deployment packages
+    Default: ''
+
+  Environment:
+    Type: String
+    Description: Environment name
+    Default: dev
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+
+  DomainName:
+    Type: String
+    Description: Custom domain name (e.g., c4ismanaged.com). Leave empty to use CloudFront domain.
+    Default: ''
+
+  HostedZoneId:
+    Type: String
+    Description: Route 53 Hosted Zone ID for the domain. Required if DomainName is specified.
+    Default: ''
+
+Conditions:
+  HasDomainName: !Not [!Equals [!Ref DomainName, '']]
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Project Configuration
+        Parameters:
+          - ProjectName
+          - Environment
+      - Label:
+          default: Deployment Buckets
+        Parameters:
+          - TemplatesBucketName
+          - LambdaCodeBucket
+      - Label:
+          default: Custom Domain (Optional)
+        Parameters:
+          - DomainName
+          - HostedZoneId
+
+Conditions:
+  UseLocalTemplates: !Equals [!Ref TemplatesBucketName, '']
+  HasCustomDomain: !Not [!Equals [!Ref DomainName, '']]
+
+Resources:
+  # Cognito Stack - Must be created first
+  CognitoStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !If
+        - UseLocalTemplates
+        - ./cognito.yaml
+        - !Sub 'https://${TemplatesBucketName}.s3.amazonaws.com/cloudformation/cognito.yaml'
+      Parameters:
+        ProjectName: !Ref ProjectName
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+
+  # DynamoDB Stack - Can be created in parallel with Cognito
+  DynamoDBStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !If
+        - UseLocalTemplates
+        - ./dynamodb.yaml
+        - !Sub 'https://${TemplatesBucketName}.s3.amazonaws.com/cloudformation/dynamodb.yaml'
+      Parameters:
+        ProjectName: !Ref ProjectName
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+
+  # Lambda Stack - Depends on both Cognito and DynamoDB
+  LambdaStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn:
+      - CognitoStack
+      - DynamoDBStack
+    Properties:
+      TemplateURL: !If
+        - UseLocalTemplates
+        - ./lambda.yaml
+        - !Sub 'https://${TemplatesBucketName}.s3.amazonaws.com/cloudformation/lambda.yaml'
+      Parameters:
+        ProjectName: !Ref ProjectName
+        LambdaCodeBucket: !Ref LambdaCodeBucket
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+
+  # API Gateway Stack - Depends on Lambda and Cognito
+  ApiGatewayStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn:
+      - LambdaStack
+      - CognitoStack
+    Properties:
+      TemplateURL: !If
+        - UseLocalTemplates
+        - ./api-gateway.yaml
+        - !Sub 'https://${TemplatesBucketName}.s3.amazonaws.com/cloudformation/api-gateway.yaml'
+      Parameters:
+        ProjectName: !Ref ProjectName
+        StageName: !Ref Environment
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+
+  # S3 and CloudFront Stack - Can be created independently
+  S3CloudFrontStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !If
+        - UseLocalTemplates
+        - ./s3-cloudfront.yaml
+        - !Sub 'https://${TemplatesBucketName}.s3.amazonaws.com/cloudformation/s3-cloudfront.yaml'
+      Parameters:
+        ProjectName: !Ref ProjectName
+        DomainName: !Ref DomainName
+        HostedZoneId: !Ref HostedZoneId
+        UseCustomDomain: !If [HasCustomDomain, 'true', 'false']
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+
+Outputs:
+  # Cognito Outputs
+  UserPoolId:
+    Description: Cognito User Pool ID
+    Value: !GetAtt CognitoStack.Outputs.UserPoolId
+    Export:
+      Name: !Sub '${ProjectName}-UserPoolId-Master'
+
+  UserPoolClientId:
+    Description: Cognito User Pool Client ID
+    Value: !GetAtt CognitoStack.Outputs.UserPoolClientId
+    Export:
+      Name: !Sub '${ProjectName}-UserPoolClientId-Master'
+
+  CognitoAuthURL:
+    Description: Cognito Hosted UI URL
+    Value: !GetAtt CognitoStack.Outputs.CognitoAuthURL
+    Export:
+      Name: !Sub '${ProjectName}-CognitoAuthURL-Master'
+
+  # DynamoDB Outputs
+  BoardsTableName:
+    Description: Boards Table Name
+    Value: !GetAtt DynamoDBStack.Outputs.BoardsTableName
+    Export:
+      Name: !Sub '${ProjectName}-BoardsTableName-Master'
+
+  TasksTableName:
+    Description: Tasks Table Name
+    Value: !GetAtt DynamoDBStack.Outputs.TasksTableName
+    Export:
+      Name: !Sub '${ProjectName}-TasksTableName-Master'
+
+  CommentsTableName:
+    Description: Comments Table Name
+    Value: !GetAtt DynamoDBStack.Outputs.CommentsTableName
+    Export:
+      Name: !Sub '${ProjectName}-CommentsTableName-Master'
+
+  # API Gateway Outputs
+  RestApiUrl:
+    Description: REST API Endpoint URL
+    Value: !GetAtt ApiGatewayStack.Outputs.RestApiUrl
+    Export:
+      Name: !Sub '${ProjectName}-RestApiUrl-Master'
+
+  # S3 and CloudFront Outputs
+  FrontendBucketName:
+    Description: Frontend S3 Bucket Name
+    Value: !GetAtt S3CloudFrontStack.Outputs.FrontendBucketName
+    Export:
+      Name: !Sub '${ProjectName}-FrontendBucketName-Master'
+
+  CloudFrontURL:
+    Description: CloudFront Distribution URL
+    Value: !GetAtt S3CloudFrontStack.Outputs.CloudFrontURL
+    Export:
+      Name: !Sub '${ProjectName}-CloudFrontURL-Master'
+
+  WebsiteURL:
+    Description: Primary Website URL
+    Value: !GetAtt S3CloudFrontStack.Outputs.WebsiteURL
+
+  # Quick Start Instructions
+  QuickStartInstructions:
+    Description: Quick start guide
+    Value: !Sub |
+      1. Create Cognito users: aws cognito-idp admin-create-user --user-pool-id ${CognitoStack.Outputs.UserPoolId} --username admin@example.com --user-attributes Name=email,Value=admin@example.com Name=name,Value=Admin Name=custom:isAdmin,Value=true Name=custom:canMoveTask,Value=true
+      2. Deploy frontend: aws s3 sync ./frontend s3://${S3CloudFrontStack.Outputs.FrontendBucketName}/ --delete
+      3. Update frontend config with API URL: ${ApiGatewayStack.Outputs.RestApiUrl}
+      4. Access app: ${S3CloudFrontStack.Outputs.WebsiteURL}

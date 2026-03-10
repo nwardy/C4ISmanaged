@@ -1,0 +1,4 @@
+# AWS SDK for Python
+# Note: boto3 is already included in AWS Lambda runtime environment
+# Only include if you need a specific version
+boto3>=1.26.0

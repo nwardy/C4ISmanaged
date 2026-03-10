@@ -1,0 +1,59 @@
+# C4ISManaged Deployment Commands
+
+## S3 Bucket Information
+Bucket Name: c4ismanaged-frontend-208719128573
+CloudFront Distribution ID: EJACFYC045UA
+CloudFront URL: https://d3ssvlem1upqdi.cloudfront.net
+
+## Upload Files to S3
+
+# Upload HTML pages
+aws s3 cp frontend/pages/index.html s3://c4ismanaged-frontend-208719128573/pages/index.html --content-type text/html
+aws s3 cp frontend/pages/board.html s3://c4ismanaged-frontend-208719128573/pages/board.html --content-type text/html
+
+# Upload CSS files
+aws s3 cp frontend/styles/main.css s3://c4ismanaged-frontend-208719128573/styles/main.css --content-type text/css
+aws s3 cp frontend/styles/components.css s3://c4ismanaged-frontend-208719128573/styles/components.css --content-type text/css
+aws s3 cp frontend/styles/board.css s3://c4ismanaged-frontend-208719128573/styles/board.css --content-type text/css
+aws s3 cp frontend/styles/auth.css s3://c4ismanaged-frontend-208719128573/styles/auth.css --content-type text/css
+
+# Upload JavaScript files
+aws s3 cp frontend/scripts/app.js s3://c4ismanaged-frontend-208719128573/scripts/app.js --content-type application/javascript
+aws s3 cp frontend/scripts/auth.js s3://c4ismanaged-frontend-208719128573/scripts/auth.js --content-type application/javascript
+aws s3 cp frontend/scripts/api.js s3://c4ismanaged-frontend-208719128573/scripts/api.js --content-type application/javascript
+aws s3 cp frontend/scripts/board.js s3://c4ismanaged-frontend-208719128573/scripts/board.js --content-type application/javascript
+aws s3 cp frontend/scripts/config.js s3://c4ismanaged-frontend-208719128573/scripts/config.js --content-type application/javascript
+
+# Sync entire frontend directory (alternative to individual uploads)
+aws s3 sync frontend/ s3://c4ismanaged-frontend-208719128573/ --exclude ".DS_Store" --exclude "*.map"
+
+## CloudFront Cache Invalidation
+
+# Get CloudFront Distribution ID (if needed)
+aws cloudformation describe-stacks --stack-name c4ismanaged-frontend --region us-east-2 --query 'Stacks[0].Outputs[?OutputKey==`CloudFrontDistributionId`].OutputValue' --output text
+
+# Invalidate all files (use sparingly, costs apply after 1000/month)
+aws cloudfront create-invalidation --distribution-id EJACFYC045UA --paths "/*"
+
+# Invalidate specific paths (recommended)
+aws cloudfront create-invalidation --distribution-id EJACFYC045UA --paths "/pages/*" "/styles/*"
+
+# Invalidate specific files only
+aws cloudfront create-invalidation --distribution-id EJACFYC045UA --paths "/pages/index.html" "/pages/board.html" "/styles/components.css"
+
+# Check invalidation status
+aws cloudfront get-invalidation --distribution-id EJACFYC045UA --id <INVALIDATION_ID>
+
+## Quick Deploy Script (HTML/CSS/JS changes)
+
+# 1. Upload updated files
+aws s3 sync frontend/ s3://c4ismanaged-frontend-208719128573/ --exclude ".DS_Store" --exclude "*.map"
+
+# 2. Invalidate CloudFront cache
+aws cloudfront create-invalidation --distribution-id EJACFYC045UA --paths "/*"
+
+## Notes
+- CloudFront invalidations can take 1-3 minutes to complete
+- First 1,000 invalidation paths per month are free, then $0.005 per path
+- Use specific paths instead of "/*" when possible to minimize costs
+- Always test in incognito/private window after deploying to avoid cached content

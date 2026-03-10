@@ -1,0 +1,132 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'DynamoDB tables for Jira Clone'
+
+Parameters:
+  ProjectName:
+    Type: String
+    Description: Name of the project
+    Default: jira-clone
+
+Resources:
+  # Boards Table
+  BoardsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${ProjectName}-boards'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: boardId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: boardId
+          KeyType: HASH
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+
+  # Tasks Table
+  TasksTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${ProjectName}-tasks'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: taskId
+          AttributeType: S
+        - AttributeName: boardId
+          AttributeType: S
+        - AttributeName: order
+          AttributeType: N
+      KeySchema:
+        - AttributeName: taskId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: boardId-order-index
+          KeySchema:
+            - AttributeName: boardId
+              KeyType: HASH
+            - AttributeName: order
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+
+  # Comments Table
+  CommentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${ProjectName}-comments'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: commentId
+          AttributeType: S
+        - AttributeName: taskId
+          AttributeType: S
+        - AttributeName: createdAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: commentId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: taskId-createdAt-index
+          KeySchema:
+            - AttributeName: taskId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+
+Outputs:
+  BoardsTableName:
+    Description: Boards DynamoDB Table Name
+    Value: !Ref BoardsTable
+    Export:
+      Name: !Sub '${ProjectName}-BoardsTableName'
+
+  BoardsTableArn:
+    Description: Boards DynamoDB Table ARN
+    Value: !GetAtt BoardsTable.Arn
+    Export:
+      Name: !Sub '${ProjectName}-BoardsTableArn'
+
+  TasksTableName:
+    Description: Tasks DynamoDB Table Name
+    Value: !Ref TasksTable
+    Export:
+      Name: !Sub '${ProjectName}-TasksTableName'
+
+  TasksTableArn:
+    Description: Tasks DynamoDB Table ARN
+    Value: !GetAtt TasksTable.Arn
+    Export:
+      Name: !Sub '${ProjectName}-TasksTableArn'
+
+  CommentsTableName:
+    Description: Comments DynamoDB Table Name
+    Value: !Ref CommentsTable
+    Export:
+      Name: !Sub '${ProjectName}-CommentsTableName'
+
+  CommentsTableArn:
+    Description: Comments DynamoDB Table ARN
+    Value: !GetAtt CommentsTable.Arn
+    Export:
+      Name: !Sub '${ProjectName}-CommentsTableArn'

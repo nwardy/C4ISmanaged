@@ -1,0 +1,23 @@
+{
+  "name": "jira-clone",
+  "version": "1.0.0",
+  "description": "Serverless Jira Clone - Task Management Application",
+  "scripts": {
+    "dev": "cd frontend && python3 -m http.server 3000",
+    "serve": "http-server frontend -p 3000 -c-1 --cors",
+    "deploy-lambda": "cd lambda && ./package-lambdas.sh",
+    "deploy-frontend": "aws s3 sync frontend/ s3://$FRONTEND_BUCKET/ --delete"
+  },
+  "keywords": [
+    "jira",
+    "kanban",
+    "task-management",
+    "aws",
+    "serverless"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "http-server": "^14.1.1"
+  }
+}

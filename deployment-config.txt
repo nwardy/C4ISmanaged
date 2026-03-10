@@ -1,0 +1,5 @@
+USER_POOL_ID=us-east-2_ohtLG3aNM
+CLIENT_ID=643j5jnllcfh4nr8hlljah3k6u
+API_URL=https://5e0fpjn4lh.execute-api.us-east-2.amazonaws.com/dev
+FRONTEND_BUCKET=c4ismanaged-frontend-208719128573
+CLOUDFRONT_URL=https://d3ssvlem1upqdi.cloudfront.net

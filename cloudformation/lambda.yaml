@@ -1,0 +1,373 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Lambda functions for Jira Clone'
+
+Parameters:
+  ProjectName:
+    Type: String
+    Description: Name of the project
+    Default: jira-clone
+
+  LambdaCodeBucket:
+    Type: String
+    Description: S3 bucket containing Lambda deployment packages
+    Default: ''
+
+  LambdaCodeKey:
+    Type: String
+    Description: S3 key prefix for Lambda deployment packages
+    Default: lambda/
+
+Resources:
+  # Lambda Execution Role
+  LambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub '${ProjectName}-lambda-execution-role'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: DynamoDBAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:Query
+                  - dynamodb:Scan
+                Resource:
+                  - Fn::ImportValue: !Sub '${ProjectName}-BoardsTableArn'
+                  - Fn::ImportValue: !Sub '${ProjectName}-TasksTableArn'
+                  - Fn::ImportValue: !Sub '${ProjectName}-CommentsTableArn'
+                  - !Sub
+                    - '${TableArn}/index/*'
+                    - TableArn:
+                        Fn::ImportValue: !Sub '${ProjectName}-TasksTableArn'
+                  - !Sub
+                    - '${TableArn}/index/*'
+                    - TableArn:
+                        Fn::ImportValue: !Sub '${ProjectName}-CommentsTableArn'
+        - PolicyName: CognitoAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - cognito-idp:ListUsers
+                  - cognito-idp:AdminGetUser
+                Resource:
+                  - Fn::ImportValue: !Sub '${ProjectName}-UserPoolArn'
+
+  # Lambda Layer for shared code (utils.py)
+  UtilsLayer:
+    Type: AWS::Lambda::LayerVersion
+    Properties:
+      LayerName: !Sub '${ProjectName}-utils-layer'
+      Description: Shared utility functions for Lambda
+      Content:
+        S3Bucket: !Ref LambdaCodeBucket
+        S3Key: !Sub '${LambdaCodeKey}utils-layer.zip'
+      CompatibleRuntimes:
+        - python3.11
+
+  # Board Management Functions
+  CreateBoardFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-create-board'
+      Runtime: python3.11
+      Handler: create_board.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          BOARDS_TABLE:
+            Fn::ImportValue: !Sub '${ProjectName}-BoardsTableName'
+          TASKS_TABLE:
+            Fn::ImportValue: !Sub '${ProjectName}-TasksTableName'
+          COMMENTS_TABLE:
+            Fn::ImportValue: !Sub '${ProjectName}-CommentsTableName'
+      Code:
+        S3Bucket: !Ref LambdaCodeBucket
+        S3Key: !Sub '${LambdaCodeKey}create_board.zip'
+      Layers:
+        - !Ref UtilsLayer
+
+  GetBoardsFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-get-boards'
+      Runtime: python3.11
+      Handler: get_boards.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          BOARDS_TABLE:
+            Fn::ImportValue: !Sub '${ProjectName}-BoardsTableName'
+      Code:
+        S3Bucket: !Ref LambdaCodeBucket
+        S3Key: !Sub '${LambdaCodeKey}get_boards.zip'
+      Layers:
+        - !Ref UtilsLayer
+
+  GetBoardFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-get-board'
+      Runtime: python3.11
+      Handler: get_board.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          BOARDS_TABLE:
+            Fn::ImportValue: !Sub '${ProjectName}-BoardsTableName'
+          TASKS_TABLE:
+            Fn::ImportValue: !Sub '${ProjectName}-TasksTableName'
+      Code:
+        S3Bucket: !Ref LambdaCodeBucket
+        S3Key: !Sub '${LambdaCodeKey}get_board.zip'
+      Layers:
+        - !Ref UtilsLayer
+
+  DeleteBoardFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-delete-board'
+      Runtime: python3.11
+      Handler: delete_board.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 60
+      MemorySize: 256
+      Environment:
+        Variables:
+          BOARDS_TABLE:
+            Fn::ImportValue: !Sub '${ProjectName}-BoardsTableName'
+          TASKS_TABLE:
+            Fn::ImportValue: !Sub '${ProjectName}-TasksTableName'
+          COMMENTS_TABLE:
+            Fn::ImportValue: !Sub '${ProjectName}-CommentsTableName'
+      Code:
+        S3Bucket: !Ref LambdaCodeBucket
+        S3Key: !Sub '${LambdaCodeKey}delete_board.zip'
+      Layers:
+        - !Ref UtilsLayer
+
+  # Task Management Functions
+  CreateTaskFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-create-task'
+      Runtime: python3.11
+      Handler: create_task.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          TASKS_TABLE:
+            Fn::ImportValue: !Sub '${ProjectName}-TasksTableName'
+      Code:
+        S3Bucket: !Ref LambdaCodeBucket
+        S3Key: !Sub '${LambdaCodeKey}create_task.zip'
+      Layers:
+        - !Ref UtilsLayer
+
+  UpdateTaskFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-update-task'
+      Runtime: python3.11
+      Handler: update_task.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          TASKS_TABLE:
+            Fn::ImportValue: !Sub '${ProjectName}-TasksTableName'
+      Code:
+        S3Bucket: !Ref LambdaCodeBucket
+        S3Key: !Sub '${LambdaCodeKey}update_task.zip'
+      Layers:
+        - !Ref UtilsLayer
+
+  MoveTaskFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-move-task'
+      Runtime: python3.11
+      Handler: move_task.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          TASKS_TABLE:
+            Fn::ImportValue: !Sub '${ProjectName}-TasksTableName'
+      Code:
+        S3Bucket: !Ref LambdaCodeBucket
+        S3Key: !Sub '${LambdaCodeKey}move_task.zip'
+      Layers:
+        - !Ref UtilsLayer
+
+  DeleteTaskFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-delete-task'
+      Runtime: python3.11
+      Handler: delete_task.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          TASKS_TABLE:
+            Fn::ImportValue: !Sub '${ProjectName}-TasksTableName'
+          COMMENTS_TABLE:
+            Fn::ImportValue: !Sub '${ProjectName}-CommentsTableName'
+      Code:
+        S3Bucket: !Ref LambdaCodeBucket
+        S3Key: !Sub '${LambdaCodeKey}delete_task.zip'
+      Layers:
+        - !Ref UtilsLayer
+
+  # Comment Management Functions
+  CreateCommentFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-create-comment'
+      Runtime: python3.11
+      Handler: create_comment.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          COMMENTS_TABLE:
+            Fn::ImportValue: !Sub '${ProjectName}-CommentsTableName'
+      Code:
+        S3Bucket: !Ref LambdaCodeBucket
+        S3Key: !Sub '${LambdaCodeKey}create_comment.zip'
+      Layers:
+        - !Ref UtilsLayer
+
+  GetCommentsFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-get-comments'
+      Runtime: python3.11
+      Handler: get_comments.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          COMMENTS_TABLE:
+            Fn::ImportValue: !Sub '${ProjectName}-CommentsTableName'
+      Code:
+        S3Bucket: !Ref LambdaCodeBucket
+        S3Key: !Sub '${LambdaCodeKey}get_comments.zip'
+      Layers:
+        - !Ref UtilsLayer
+
+  # User Management Function
+  GetUsersFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-get-users'
+      Runtime: python3.11
+      Handler: get_users.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          USER_POOL_ID:
+            Fn::ImportValue: !Sub '${ProjectName}-UserPoolId'
+      Code:
+        S3Bucket: !Ref LambdaCodeBucket
+        S3Key: !Sub '${LambdaCodeKey}get_users.zip'
+      Layers:
+        - !Ref UtilsLayer
+
+Outputs:
+  CreateBoardFunctionArn:
+    Description: Create Board Function ARN
+    Value: !GetAtt CreateBoardFunction.Arn
+    Export:
+      Name: !Sub '${ProjectName}-CreateBoardFunctionArn'
+
+  GetBoardsFunctionArn:
+    Description: Get Boards Function ARN
+    Value: !GetAtt GetBoardsFunction.Arn
+    Export:
+      Name: !Sub '${ProjectName}-GetBoardsFunctionArn'
+
+  GetBoardFunctionArn:
+    Description: Get Board Function ARN
+    Value: !GetAtt GetBoardFunction.Arn
+    Export:
+      Name: !Sub '${ProjectName}-GetBoardFunctionArn'
+
+  DeleteBoardFunctionArn:
+    Description: Delete Board Function ARN
+    Value: !GetAtt DeleteBoardFunction.Arn
+    Export:
+      Name: !Sub '${ProjectName}-DeleteBoardFunctionArn'
+
+  CreateTaskFunctionArn:
+    Description: Create Task Function ARN
+    Value: !GetAtt CreateTaskFunction.Arn
+    Export:
+      Name: !Sub '${ProjectName}-CreateTaskFunctionArn'
+
+  UpdateTaskFunctionArn:
+    Description: Update Task Function ARN
+    Value: !GetAtt UpdateTaskFunction.Arn
+    Export:
+      Name: !Sub '${ProjectName}-UpdateTaskFunctionArn'
+
+  MoveTaskFunctionArn:
+    Description: Move Task Function ARN
+    Value: !GetAtt MoveTaskFunction.Arn
+    Export:
+      Name: !Sub '${ProjectName}-MoveTaskFunctionArn'
+
+  DeleteTaskFunctionArn:
+    Description: Delete Task Function ARN
+    Value: !GetAtt DeleteTaskFunction.Arn
+    Export:
+      Name: !Sub '${ProjectName}-DeleteTaskFunctionArn'
+
+  CreateCommentFunctionArn:
+    Description: Create Comment Function ARN
+    Value: !GetAtt CreateCommentFunction.Arn
+    Export:
+      Name: !Sub '${ProjectName}-CreateCommentFunctionArn'
+
+  GetCommentsFunctionArn:
+    Description: Get Comments Function ARN
+    Value: !GetAtt GetCommentsFunction.Arn
+    Export:
+      Name: !Sub '${ProjectName}-GetCommentsFunctionArn'
+
+  GetUsersFunctionArn:
+    Description: Get Users Function ARN
+    Value: !GetAtt GetUsersFunction.Arn
+    Export:
+      Name: !Sub '${ProjectName}-GetUsersFunctionArn'

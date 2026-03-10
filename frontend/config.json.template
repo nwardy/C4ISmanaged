@@ -1,0 +1,6 @@
+{
+  "region": "us-east-1",
+  "userPoolId": "YOUR_USER_POOL_ID",
+  "clientId": "YOUR_CLIENT_ID",
+  "apiUrl": "YOUR_API_URL"
+}

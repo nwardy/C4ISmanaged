@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="C4ISManaged - Kanban Board">
+  <title>C4ISManaged - Board</title>
+  <link rel="icon" href="../assets/images/favicon.ico">
+
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="../styles/main.css">
+  <link rel="stylesheet" href="../styles/components.css">
+  <link rel="stylesheet" href="../styles/board.css">
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="navbar-content">
+      <a href="/pages/index.html" class="navbar-brand">
+        <img src="../assets/images/title.png" alt="C4ISManaged logo" class="navbar-logo">
+        <span>C4iSmanaged</span>
+      </a>
+      <div class="navbar-nav">
+        <button id="logout-btn" class="btn btn-secondary btn-sm">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <div class="container board-container">
+    <!-- Board Header -->
+    <div class="board-header">
+      <div class="board-header-top">
+        <h1 id="board-title" class="board-title">Loading...</h1>
+        <div class="board-actions">
+          <button id="back-btn" class="btn btn-secondary">
+            ← Back to Boards
+          </button>
+          <button id="delete-board-btn" class="btn btn-danger hidden">
+            Delete Board
+          </button>
+        </div>
+      </div>
+      <p id="board-description" class="board-description"></p>
+    </div>
+
+    <!-- Kanban Board -->
+    <div id="kanban-board" class="kanban-board">
+      <!-- Columns will be dynamically inserted here -->
+    </div>
+  </div>
+
+  <!-- Configuration (will be dynamically loaded) -->
+  <script type="application/json" id="app-config">
+    {
+      "region": "us-east-2",
+      "userPoolId": "us-east-2_NuaCO57wH",
+      "clientId": "4bp38772klfto3m6u3l2urtiat",
+      "apiUrl": "https://3l63gr0of8.execute-api.us-east-2.amazonaws.com/dev"
+    }
+  </script>
+
+  <!-- Amazon Cognito Identity SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6.3.7/dist/amazon-cognito-identity.min.js"></script>
+
+  <!-- Main Application Script (ES6 Module) -->
+  <script type="module" src="../scripts/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="C4ISManaged - Task Management Application">
+  <title>C4ISManaged - Boards</title>
+  <link rel="icon" href="../assets/images/favicon.ico">
+
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="../styles/main.css">
+  <link rel="stylesheet" href="../styles/components.css">
+  <link rel="stylesheet" href="../styles/board.css">
+  <link rel="stylesheet" href="../styles/auth.css">
+</head>
+<body>
+  <!-- Login Page (shown when not authenticated) -->
+  <div id="login-form" class="auth-container hidden">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-logo">
+          <img src="../assets/images/title.png" alt="C4ISManaged logo">
+        </div>
+        <h1 class="auth-title">C4ISManaged</h1>
+        <p class="auth-subtitle"></p>
+      </div>
+
+      <div id="login-error" class="auth-message error hidden"></div>
+
+      <form class="auth-form" id="login-form-element">
+        <div class="form-group">
+          <label for="username-input" class="form-label">Username</label>
+          <input
+            type="text"
+            id="username-input"
+            class="form-input"
+            placeholder="Enter your username"
+            required
+            autocomplete="username"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="password-input" class="form-label">Password</label>
+          <div class="password-field">
+            <input
+              type="password"
+              id="password-input"
+              class="form-input"
+              placeholder="Enter your password"
+              required
+              autocomplete="current-password"
+            >
+          </div>
+        </div>
+
+        <div class="auth-form-actions">
+          <button type="submit" id="login-btn" class="btn btn-primary">
+            Login
+          </button>
+        </div>
+      </form>
+
+      <div class="auth-links">
+        <p class="text-muted text-center">
+          Forgot your password? Contact Nathan.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Boards View (shown when authenticated) -->
+  <div id="boards-view" class="hidden">
+    <!-- Navigation -->
+    <nav class="navbar">
+      <div class="navbar-content">
+        <a href="/pages/index.html" class="navbar-brand">
+          <img src="../assets/images/title.png" alt="C4ISManaged logo" class="navbar-logo">
+          <span>C4ISManaged</span>
+        </a>
+        <div class="navbar-nav">
+          <div class="navbar-user">
+            <span id="user-name">Welcome</span>
+          </div>
+          <button id="logout-btn" class="btn btn-secondary btn-sm">Logout</button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container">
+      <div class="projects-container">
+        <!-- Page Header -->
+        <div class="page-header">
+          <div class="page-header-content">
+            <h1 class="page-title">Projects</h1>
+            <div class="page-actions">
+              <button id="create-board-btn" class="btn btn-primary hidden">
+                Create Board
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Boards List -->
+        <div id="boards-list" class="board-list">
+          <!-- Boards will be dynamically inserted here -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Configuration (will be dynamically loaded) -->
+  <script type="application/json" id="app-config">
+    {
+      "region": "us-east-2",
+      "userPoolId": "us-east-2_NuaCO57wH",
+      "clientId": "4bp38772klfto3m6u3l2urtiat",
+      "apiUrl": "https://3l63gr0of8.execute-api.us-east-2.amazonaws.com/dev"
+    }
+  </script>
+
+  <!-- Amazon Cognito Identity SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6.3.7/dist/amazon-cognito-identity.min.js"></script>
+
+  <!-- Main Application Script (ES6 Module) -->
+  <script type="module" src="../scripts/app.js"></script>
+</body>
+</html>
